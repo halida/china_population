@@ -1,0 +1,43 @@
+{
+  "total_population": 1424000000,
+  "age_groups": {
+    "0_4": {
+      "count": 48416000,
+      "percentage": 3.4
+    },
+    "5_12": {
+      "count": 135280000,
+      "percentage": 9.5
+    },
+    "13_17": {
+      "count": 88288000,
+      "percentage": 6.2
+    },
+    "18_24": {
+      "count": 112496000,
+      "percentage": 7.9
+    },
+    "25_34": {
+      "count": 182272000,
+      "percentage": 12.8
+    },
+    "35_44": {
+      "count": 224992000,
+      "percentage": 15.8
+    },
+    "45_54": {
+      "count": 207904000,
+      "percentage": 14.6
+    },
+    "55_64": {
+      "count": 212176000,
+      "percentage": 14.9
+    },
+    "65_plus": {
+      "count": 212176000,
+      "percentage": 14.9
+    }
+  },
+  "reference_year": 2025,
+  "source": "DataReportal Digital 2025: China"
+}

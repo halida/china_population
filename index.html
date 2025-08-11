@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中国人口预测可视化分析</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .chart-container {
+            margin: 30px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #fafafa;
+            height: 400px;
+        }
+        .chart-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #444;
+        }
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 3px;
+            border-radius: 2px;
+        }
+        .summary {
+            background-color: #e8f4f8;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .summary h3 {
+            margin-top: 0;
+            color: #2c5aa0;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .stat-card {
+            background-color: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #2c5aa0;
+        }
+        .stat-label {
+            font-size: 14px;
+            color: #666;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>中国人口预测分析 (2025-2100)</h1>
+
+        <div class="summary">
+            <h3>预测结果概览</h3>
+            <p>基于2025年人口数据，预测三种生育率情景下的人口变化趋势</p>
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value">4.03亿</div>
+                    <div class="stat-label">生育率1.0 (2100年)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">7.42亿</div>
+                    <div class="stat-label">生育率1.5 (2100年)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">12.39亿</div>
+                    <div class="stat-label">生育率2.0 (2100年)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">每年出生人口曲线 (2025-2100)</div>
+            <canvas id="birthRateChart" width="800" height="400"></canvas>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">年度总人口数量变化 (2025-2100)</div>
+            <canvas id="populationChart" width="800" height="400"></canvas>
+        </div>
+
+        <div class="chart-container">
+            <div class="chart-title">人口变化率分析</div>
+            <canvas id="growthRateChart" width="800" height="400"></canvas>
+        </div>
+    </div>
+
+    <script>
+        let data = {};
+
+        // 异步加载数据
+        async function loadData() {
+            try {
+                const response = await fetch('results.json');
+                data = await response.json();
+
+                // 为数据添加显示名称和颜色
+                const displayData = {
+                    "fertility_1.0": {
+                        data: data["fertility_1.0"],
+                        name: "生育率1.0",
+                        color: "#FF6B6B"
+                    },
+                    "fertility_1.5": {
+                        data: data["fertility_1.5"],
+                        name: "生育率1.5",
+                        color: "#4ECDC4"
+                    },
+                    "fertility_2.0": {
+                        data: data["fertility_2.0"],
+                        name: "生育率2.0",
+                        color: "#45B7D1"
+                    }
+                };
+
+                // 初始化图表
+                initializeCharts(displayData);
+
+            } catch (error) {
+                console.error('加载数据失败:', error);
+                document.body.innerHTML = '<div style="text-align: center; padding: 50px; color: red;"' +
+                    '>h2>数据加载失败</h2><p>请确保 results.json 文件存在并可访问</p></div>';
+            }
+        }
+
+        // 初始化所有图表
+        function initializeCharts(displayData) {
+            const years = Array.from({length: 76}, (_, i) => 2025 + i);
+
+            // 计算累计人口
+            function calculateCumulativePopulation(yearData, startYear = 2025) {
+                const sortedYears = Object.keys(yearData)
+                    .map(y => parseInt(y))
+                    .filter(y => y >= startYear)
+                    .sort((a, b) => a - b);
+
+                let cumulative = 0;
+                for(let i = startYear - 80; i<startYear; i++){
+                    cumulative += yearData[i];
+                }
+                const result = {};
+
+                sortedYears.forEach(year => {
+                    cumulative += yearData[year];
+                    cumulative -= yearData[year - 80];
+                    result[year] = cumulative;
+                });
+
+                return result;
+            }
+
+            // 计算增长率
+            function calculateGrowthRate(yearData) {
+                const sortedYears = Object.keys(yearData)
+                    .map(y => parseInt(y))
+                    .sort((a, b) => a - b);
+
+                const result = {};
+
+                for (let i = 1; i < sortedYears.length; i++) {
+                    const currentYear = sortedYears[i];
+                    const previousYear = sortedYears[i-1];
+                    const currentValue = yearData[currentYear];
+                    const previousValue = yearData[previousYear];
+
+                    if (previousValue > 0) {
+                        result[currentYear] = ((currentValue - previousValue) / previousValue) * 100;
+                    }
+                }
+
+                return result;
+            }
+
+            // 创建出生人口图表
+            const birthRateCtx = document.getElementById('birthRateChart').getContext('2d');
+            const birthRateChart = new Chart(birthRateCtx, {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: Object.entries(displayData).map(([key, scenario]) => {
+                        const yearData = scenario.data.year_population;
+                        const birthData = years.map(year => yearData[year] || 0);
+
+                        return {
+                            label: scenario.name,
+                            data: birthData,
+                            borderColor: scenario.color,
+                            backgroundColor: scenario.color + '20',
+                            borderWidth: 3,
+                            fill: false,
+                            tension: 0.4,
+                            pointRadius: 2,
+                            pointHoverRadius: 6
+                        };
+                    })
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: '年度出生人口数量（人）'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return (value / 10000).toFixed(0) + '万';
+                                }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '年份'
+                            },
+                            ticks: {
+                                maxTicksLimit: 12,
+                                callback: function(value, index) {
+                                    const year = this.chart.data.labels[index];
+                                    return year % 5 === 0 ? year : '';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 创建累计人口图表
+            const populationCtx = document.getElementById('populationChart').getContext('2d');
+            const populationChart = new Chart(populationCtx, {
+                type: 'line',
+                data: {
+                    labels: years,
+                    datasets: Object.entries(displayData).map(([key, scenario]) => {
+                        const yearData = scenario.data.year_population;
+                        const cumulativeData = calculateCumulativePopulation(yearData, 2025);
+                        const populationData = years.map(year => cumulativeData[year] || 0);
+
+                        return {
+                            label: scenario.name,
+                            data: populationData,
+                            borderColor: scenario.color,
+                            backgroundColor: scenario.color + '20',
+                            borderWidth: 3,
+                            fill: false,
+                            tension: 0.4,
+                            pointRadius: 1,
+                            pointHoverRadius: 5
+                        };
+                    })
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: '累计总人口（人）'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return (value / 100000000).toFixed(2) + '亿';
+                                }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '年份'
+                            },
+                            ticks: {
+                                maxTicksLimit: 12,
+                                callback: function(value, index) {
+                                    const year = this.chart.data.labels[index];
+                                    return year % 5 === 0 ? year : '';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 创建增长率图表
+            const growthRateCtx = document.getElementById('growthRateChart').getContext('2d');
+            const growthRateChart = new Chart(growthRateCtx, {
+                type: 'line',
+                data: {
+                    labels: years.slice(1),
+                    datasets: Object.entries(displayData).map(([key, scenario]) => {
+                        const yearData = scenario.data.year_population;
+                        const growthRates = calculateGrowthRate(yearData);
+                        const rateData = years.slice(1).map(year => growthRates[year] || 0);
+
+                        return {
+                            label: scenario.name,
+                            data: rateData,
+                            borderColor: scenario.color,
+                            backgroundColor: scenario.color + '20',
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0.4,
+                            pointRadius: 1,
+                            pointHoverRadius: 4
+                        };
+                    })
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: '年度人口增长率（%）'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toFixed(1) + '%';
+                                }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '年份'
+                            },
+                            ticks: {
+                                maxTicksLimit: 12,
+                                callback: function(value, index) {
+                                    const year = this.chart.data.labels[index];
+                                    return year % 5 === 0 ? year : '';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 添加交互功能
+            const charts = [birthRateChart, populationChart, growthRateChart];
+
+            charts.forEach(chart => {
+                chart.options.onHover = (event, activeElements) => {
+                    event.native.target.style.cursor = activeElements.length > 0 ? 'pointer' : 'default';
+                };
+            });
+        }
+
+        // 页面加载完成后加载数据
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>
